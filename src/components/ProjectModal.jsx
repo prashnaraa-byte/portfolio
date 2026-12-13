@@ -19,6 +19,25 @@ const md = {
     img: () => null,
 };
 
+const clean = (t) => t.replace(/^\s*(\[!\[|!\[).*$/gm, "").slice(0, 6000);
+
+// Used when a repo has no README: built only from facts about the repo (description, languages, files).
+function autoSummary(p) {
+    const langs = Object.entries(p.langs || {}).sort((a, b) => b[1] - a[1]);
+    const total = langs.reduce((sum, [, bytes]) => sum + bytes, 0);
+    const tools = total
+        ? langs.slice(0, 4).map(([l, b]) => `${l} (${Math.round((b / total) * 100)}%)`).join(", ")
+        : p.tags.join(", ");
+    const files = (p.files || []).filter((f) => !f.startsWith(".")).slice(0, 12);
+    const hasDesc = p.desc && !p.desc.startsWith("No description");
+    return [
+        hasDesc ? `${p.desc}\n` : "",
+        tools ? `## Tools used\nBuilt with ${tools}.\n` : "",
+        files.length ? `## What's inside\n${files.map((f) => `- \`${f}\``).join("\n")}\n` : "",
+        "This repository has no README yet, so this summary is generated from its languages and files.",
+    ].filter(Boolean).join("\n");
+}
+
 async function loadReadme(owner, name) {
     const key = `gh-readme:${owner}/${name}`;
     const cached = sessionStorage.getItem(key);
@@ -28,13 +47,18 @@ async function loadReadme(owner, name) {
     });
     if (res.status === 404) return "";
     if (!res.ok) throw new Error(res.status);
-    const text = (await res.text()).replace(/^\s*(\[!\[|!\[).*$/gm, "").slice(0, 6000);
+    const text = clean(await res.text());
     try { sessionStorage.setItem(key, text); } catch { /* storage full */ }
     return text;
 }
 
 export default function ProjectModal({ project: p, onClose }) {
-    const [readme, setReadme] = useState(p.details ? { status: "ok", text: p.details } : { status: p.name ? "loading" : "none", text: "" });
+    // Order of preference: my own write-up, the README saved at build time, the live README, then an auto summary.
+    const [about, setAbout] = useState(() => {
+        if (p.details) return { status: "ok", text: p.details };
+        if (p.readme) return { status: "ok", text: clean(p.readme) };
+        return { status: p.name ? "loading" : "auto", text: "" };
+    });
     const closeRef = useRef(null);
 
     useEffect(() => {
@@ -47,11 +71,11 @@ export default function ProjectModal({ project: p, onClose }) {
     }, [onClose]);
 
     useEffect(() => {
-        if (!p.name || p.details) return;
+        if (!p.name || p.details || p.readme) return;
         loadReadme(p.owner || github.username, p.name)
-            .then((text) => setReadme({ status: text ? "ok" : "none", text }))
-            .catch(() => setReadme({ status: "error", text: "" }));
-    }, [p.owner, p.name, p.details]);
+            .then((text) => setAbout(text ? { status: "ok", text } : { status: "auto", text: "" }))
+            .catch(() => setAbout({ status: "auto", text: "" }));
+    }, [p.owner, p.name, p.details, p.readme]);
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4" onClick={onClose}>
@@ -75,10 +99,9 @@ export default function ProjectModal({ project: p, onClose }) {
 
                 <div className="mt-6 border-t border-ink/15 pt-2">
                     <h4 className="mt-4 font-display text-xl font-extrabold">About this project</h4>
-                    {readme.status === "loading" && <p className="mt-3">Loading README...</p>}
-                    {readme.status === "error" && <p className="mt-3">Couldn't load the README from GitHub. Open the repo to read it.</p>}
-                    {readme.status === "none" && <p className="mt-3">{p.name ? "This repo has no README yet. Add one to explain what the project does." : p.desc}</p>}
-                    {readme.status === "ok" && <div className="mt-3"><ReactMarkdown components={md}>{readme.text}</ReactMarkdown></div>}
+                    {about.status === "loading" && <p className="mt-3">Loading...</p>}
+                    {about.status === "ok" && <div className="mt-3"><ReactMarkdown components={md}>{about.text}</ReactMarkdown></div>}
+                    {about.status === "auto" && <div className="mt-3"><ReactMarkdown components={md}>{autoSummary(p)}</ReactMarkdown></div>}
                 </div>
 
                 <div className="mt-6 flex flex-wrap gap-3">

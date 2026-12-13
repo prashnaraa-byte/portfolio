@@ -3,7 +3,7 @@ export const profile = {
   role: "Computer Engineering student at KOREATECH",
   words: ["web apps", "embedded systems", "clean code", "useful tools"],
   intro: "I'm a computer engineering student in South Korea. I like building things that run, from small web apps to hardware projects.",
-  email: "prashnaraa.com",
+  email: "prashnaraa@gmail.com",
   github: "https://github.com/prashnaraa-byte",
   linkedin: "https://www.linkedin.com/in/YOUR_LINKEDIN",
 };
