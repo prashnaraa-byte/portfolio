@@ -1,0 +1,18 @@
+@tailwind base; @tailwind components; @tailwind utilities;
+
+/* Colors as "R G B" numbers. paper = page, card = project cards, chip = tags, mist = lines, ink = text, cobalt = accent */
+:root {
+  --paper: 247 243 255; --card: 255 244 236; --chip: 221 243 234;
+  --mist: 228 218 247;  --ink: 45 42 74;     --cobalt: 107 79 187;
+  color-scheme: light;
+}
+.dark {
+  --paper: 24 21 43;   --card: 36 32 62;     --chip: 38 56 56;
+  --mist: 58 51 90;    --ink: 241 237 255;   --cobalt: 185 164 255;
+  color-scheme: dark;
+}
+
+html { scroll-behavior: smooth; }
+body { @apply bg-paper text-ink font-body antialiased transition-colors duration-200; }
+:focus-visible { outline: 2px solid rgb(var(--cobalt)); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
